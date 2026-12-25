@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Царь Горы — Один трон на весь интернет</title>
+    <meta name="description" content="Один трон на весь интернет. Кто последний задонатил — того и главная страница.">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #F7F7F8;
+            color: #111827;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        .mono-timer {
+            font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Деликатная тень карточек в стиле Apple / Notion */
+        .clean-card {
+            background-color: #FFFFFF;
+            border: 1px solid #E5E7EB;
+            box-shadow: 0 1px 3px rgba(17, 24, 39, 0.04), 0 4px 12px rgba(17, 24, 39, 0.02);
+            border-radius: 20px;
+        }
+
+        /* Тёплая аккуратная золотистая рамка для донатов от $5 */
+        .vip-card-border {
+            border: 1.5px solid #F59E0B;
+            box-shadow: 0 2px 16px rgba(245, 158, 11, 0.08);
+        }
+
+        /* Плавное появление карточки при смене короля */
+        @keyframes subtlePop {
+            0% { transform: scale(0.985); opacity: 0.8; }
+            50% { transform: scale(1.01); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .king-updated {
+            animation: subtlePop 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* Скрытие стрелочек у числового инпута */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center">
+
+    <!-- Лёгкий Canvas для минималистичного конфетти (без звука) -->
+    <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50 w-full h-full"></canvas>
+
+    <!-- Аккуратное уведомление сверху (вместо системного alert) -->
+    <div id="toastNotice" role="status" aria-live="polite"
+        class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden w-[90vw] max-w-[400px] bg-[#111827] text-white px-4 py-3 rounded-2xl text-xs font-medium shadow-lg text-center transition-all">
+    </div>
+
+    <!-- ГЛАВНЫЙ МОБИЛЬНЫЙ КОНТЕЙНЕР (max-width: 440px) -->
+    <div class="w-full max-w-[440px] px-4 pt-5 pb-10 flex flex-col gap-3.5">
+
+        <!-- 1. КОМПАКТНАЯ ЧИСТАЯ ШАПКА (без кнопок озвучки и лишних иконок) -->
+        <header class="px-0.5">
+            <div class="flex items-center gap-2">
+                <span class="text-xl leading-none select-none">👑</span>
+                <h1 class="text-lg font-extrabold tracking-tight text-[#111827]">Царь Горы</h1>
+            </div>
+            <p class="text-[13px] text-[#6B7280] mt-1 leading-snug">
+                Один трон на весь интернет. Кто последний задонатил — того и главная страница.
+            </p>
+        </header>
+
+        <!-- 2. ГЛАВНАЯ КАРТОЧКА «СЕЙЧАС НА ТРОНЕ» -->
+        <main id="throneCard" class="clean-card p-5 transition-all duration-300">
+            <!-- Верхняя строка: живой статус + скромный бейдж суммы -->
+            <div class="flex items-center justify-between gap-2 mb-4">
+                <div class="inline-flex items-center gap-2">
+                    <span class="relative flex h-2 w-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    <span class="text-xs font-semibold text-[#6B7280]">Правящий король</span>
+                </div>
+
+                <span id="kingAmountBadge"
+                    class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F3F4F6] text-[#111827]">
+                    $2
+                </span>
+            </div>
+
+            <!-- Аватар и имя короля -->
+            <div class="flex items-center gap-3.5 mb-3.5">
+                <div id="kingAvatar"
+                    class="w-14 h-14 rounded-full bg-[#F3F4F6] border border-[#E5E7EB] flex items-center justify-center text-3xl shrink-0 select-none">
+                    😎
+                </div>
+                <div class="min-w-0">
+                    <div id="kingName" class="text-base font-bold text-[#111827] truncate">
+                        Артём
+                    </div>
+                    <div class="text-xs text-[#6B7280] mt-0.5">
+                        Владелец главной страницы
+                    </div>
+                </div>
+            </div>
+
+            <!-- Крупное послание короля -->
+            <blockquote id="kingMessage"
+                class="text-[17px] font-semibold text-[#111827] leading-snug tracking-tight bg-[#F9FAFB] border border-[#F3F4F6] rounded-2xl p-3.5 mb-4 break-words">
+                «Передаю привет маме и всем, кто пьёт чай с печеньками»
+            </blockquote>
+
+            <!-- Аккуратная плашка с живым моноширинным таймером -->
+            <div class="flex items-center justify-between bg-[#F7F7F8] rounded-xl px-3.5 py-2.5 mb-4">
+                <span class="text-xs font-medium text-[#6B7280]">Держит трон:</span>
+                <span id="reignTimer" class="mono-timer text-xs font-semibold text-[#111827]">
+                    01ч 24м 12с
+                </span>
+            </div>
+
+            <!-- Строгая контрастная чёрная кнопка действия -->
+            <button id="openClaimBtn" type="button"
+                class="w-full py-3.5 px-4 rounded-2xl bg-[#111827] hover:bg-black active:scale-[0.99] text-white font-semibold text-[15px] transition flex items-center justify-center cursor-pointer shadow-sm">
+                Свергнуть короля • от $1
+            </button>
+        </main>
+
+        <!-- 3. КОМПАКТНЫЙ ЧЕСТНЫЙ БЛОК ЦЕЛИ АВТОРА -->
+        <section class="clean-card p-4">
+            <div class="flex items-center justify-between gap-2 text-xs mb-2">
+                <span class="font-semibold text-[#111827]">Копилка автора на учёбу и свадьбу</span>
+                <span id="goalStatsText" class="mono-timer font-semibold text-[#111827] shrink-0">
+                    $18 из $3 500
+                </span>
+            </div>
+
+            <!-- Тонкий стильный прогресс-бар (6px) -->
+            <div class="w-full h-[6px] bg-[#F3F4F6] rounded-full overflow-hidden">
+                <div id="goalProgressBar" class="h-full bg-[#111827] rounded-full transition-all duration-500" style="width: 2%;"></div>
+            </div>
+
+            <p class="text-[11.5px] text-[#6B7280] mt-2 leading-relaxed">
+                Вы оставляете своё послание на главной странице, а каждый доллар помогает мне оплатить обучение.
+            </p>
+        </section>
+
+        <!-- 4. БЛОК «НЕДАВНО СВЕРГНУТЫЕ» -->
+        <section class="clean-card p-4">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-xs font-semibold text-[#6B7280] uppercase tracking-wider">
+                    Недавно свергнутые
+                </h2>
+                <span id="historyCount" class="text-[11px] font-medium text-[#6B7280]">3</span>
+            </div>
+
+            <div id="historyList" class="divide-y divide-[#F3F4F6]">
+                <!-- Заполняется безопасно через textContent -->
+            </div>
+        </section>
+
+        <!-- 5. МИНИМАЛИСТИЧНЫЙ ПОДВАЛ (5 быстрых нажатий на корону открывают скрытый пульт автора) -->
+        <footer class="pt-1 text-center select-none">
+            <p class="text-xs text-[#6B7280]">
+                <span id="secretCrownTrigger" class="inline-block px-0.5 cursor-default">👑</span>
+                Развлекательный интернет-эксперимент
+            </p>
+        </footer>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО «СВЕРГНУТЬ КОРОЛЯ» (Чистый белый bottom-sheet) -->
+    <div id="claimModal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/40 backdrop-blur-[2px] p-0 sm:p-4">
+        <div class="w-full max-w-[440px] bg-white rounded-t-[24px] sm:rounded-[24px] border border-[#E5E7EB] p-5 shadow-xl max-h-[92vh] overflow-y-auto">
+
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-bold text-[#111827]">Свергнуть короля</h3>
+                <button id="closeClaimBtn" type="button" aria-label="Закрыть"
+                    class="w-8 h-8 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#6B7280] flex items-center justify-center text-sm font-medium cursor-pointer transition">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Форма ввода данных нового короля -->
+            <form id="claimForm" class="space-y-4" novalidate>
+
+                <!-- Выбор эмодзи-аватара (8 аккуратных кнопок) -->
+                <div>
+                    <label class="block text-xs font-semibold text-[#111827] mb-2">
+                        Выбери аватар
+                    </label>
+                    <div id="emojiGrid" class="grid grid-cols-8 gap-1.5"></div>
+                </div>
+
+                <!-- Поле «Твой ник или имя» -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="nickInput" class="text-xs font-semibold text-[#111827]">
+                            Твой ник или имя
+                        </label>
+                        <span id="nickCounter" class="text-[11px] text-[#6B7280] mono-timer">0/20</span>
+                    </div>
+                    <input id="nickInput" type="text" maxlength="20" autocomplete="off" required
+                        placeholder="Например: Макс"
+                        class="w-full rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] focus:bg-white focus:border-[#111827] focus:outline-none px-3.5 py-2.5 text-sm text-[#111827] placeholder-[#9CA3AF] transition">
+                </div>
+
+                <!-- Поле «Сообщение на главную страницу» -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="msgInput" class="text-xs font-semibold text-[#111827]">
+                            Сообщение на главную страницу
+                        </label>
+                        <span id="msgCounter" class="text-[11px] text-[#6B7280] mono-timer">0/75</span>
+                    </div>
+                    <textarea id="msgInput" rows="2" maxlength="75" required
+                        placeholder="Напиши привет, шутку или мысль дня..."
+                        class="w-full rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] focus:bg-white focus:border-[#111827] focus:outline-none px-3.5 py-2.5 text-sm text-[#111827] placeholder-[#9CA3AF] resize-none transition"></textarea>
+                    <p id="formErrorText" class="hidden text-xs text-red-600 mt-1.5 font-medium"></p>
+                </div>
+
+                <!-- Выбор суммы доната ($1, $2, $5, Своя) -->
+                <div>
+                    <label class="block text-xs font-semibold text-[#111827] mb-2">
+                        Сумма доната
+                    </label>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button type="button" data-amount="1"
+                            class="amount-btn py-2.5 rounded-xl border text-sm font-semibold transition cursor-pointer">
+                            $1
+                        </button>
+                        <button type="button" data-amount="2"
+                            class="amount-btn py-2.5 rounded-xl border text-sm font-semibold transition cursor-pointer">
+                            $2
+                        </button>
+                        <button type="button" data-amount="5"
+                            class="amount-btn py-2.5 rounded-xl border text-sm font-semibold transition cursor-pointer">
+                            $5
+                        </button>
+                        <button type="button" data-amount="custom"
+                            class="amount-btn py-2.5 rounded-xl border text-sm font-semibold transition cursor-pointer">
+                            Своя
+                        </button>
+                    </div>
+
+                    <!-- Поле ввода своей суммы -->
+                    <div id="customAmountWrap" class="hidden mt-2.5">
+                        <div class="relative flex items-center">
+                            <span class="absolute left-3.5 text-sm font-semibold text-[#6B7280]">$</span>
+                            <input id="customAmountInput" type="number" inputmode="decimal" min="1" max="10000" step="1" value="10"
+                                placeholder="Сумма в долларах"
+                                class="w-full rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] focus:bg-white focus:border-[#111827] focus:outline-none pl-8 pr-14 py-2.5 text-sm font-semibold text-[#111827] mono-timer">
+                            <span class="absolute right-3.5 text-xs font-medium text-[#6B7280]">USD</span>
+                        </div>
+                    </div>
+
+                    <p class="text-[11.5px] text-[#6B7280] mt-2">
+                        $1–$4 — захват трона · <span class="text-[#B45309] font-medium">от $5 — золотая рамка карточки</span>
+                    </p>
+                </div>
+
+                <!-- Главная кнопка подтверждения -->
+                <button id="submitClaimBtn" type="submit"
+                    class="w-full py-3.5 px-4 rounded-2xl bg-[#111827] hover:bg-black active:scale-[0.99] text-white font-semibold text-sm transition cursor-pointer">
+                    Скопировать текст и перейти к оплате ($2)
+                </button>
+            </form>
+
+            <!-- Экран подтверждения копирования перед переходом на DonationAlerts -->
+            <div id="copySuccessView" class="hidden py-2 space-y-4">
+                <div class="rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] p-4 text-center">
+                    <div class="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-2.5 text-lg font-bold">
+                        ✓
+                    </div>
+                    <h4 class="text-sm font-bold text-[#111827]">Текст скопирован в память телефона!</h4>
+                    <p class="text-xs text-[#6B7280] mt-1 leading-relaxed">
+                        Просто вставь его в поле «Сообщение» на странице оплаты, чтобы занять трон.
+                    </p>
+
+                    <div class="mt-3 bg-white border border-[#E5E7EB] rounded-xl px-3 py-2 text-left flex items-center justify-between gap-2">
+                        <span id="copiedPreviewText" class="text-xs font-medium text-[#111827] break-all"></span>
+                        <button id="copyAgainBtn" type="button"
+                            class="shrink-0 text-[11px] font-semibold text-[#111827] bg-[#F3F4F6] hover:bg-[#E5E7EB] px-2.5 py-1 rounded-lg cursor-pointer">
+                            Копировать
+                        </button>
+                    </div>
+                </div>
+
+                <a id="payRedirectLink"
+                   href="https://www.donationalerts.com/r/onedollarthrone"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="w-full py-3.5 px-4 rounded-2xl bg-[#111827] hover:bg-black text-white font-semibold text-sm transition flex items-center justify-center text-center">
+                    Открыть страницу оплаты →
+                </a>
+
+                <button id="backToFormBtn" type="button"
+                    class="w-full py-1.5 text-xs font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer">
+                    ← Вернуться и изменить текст
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- СКРЫТЫЙ ПУЛЬТ АВТОРА ДЛЯ ТЕЛЕФОНА (НЕВИДИМ ДЛЯ ОБЫЧНЫХ ПОСЕТИТЕЛЕЙ) -->
+    <div id="adminModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/40 backdrop-blur-[2px] p-0 sm:p-4">
+        <div class="w-full max-w-[440px] bg-white rounded-t-[24px] sm:rounded-[24px] border border-[#E5E7EB] p-5 shadow-xl max-h-[92vh] overflow-y-auto space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-[#111827]">Пульт автора</h3>
+                    <p class="text-xs text-[#6B7280]">Скрыт от обычных посетителей сайта</p>
+                </div>
+                <button id="closeAdminBtn" type="button"
+                    class="w-8 h-8 rounded-full bg-[#F3F4F6] text-[#6B7280] flex items-center justify-center text-sm font-medium cursor-pointer">
+                    ✕
+                </button>
+            </div>
+
+            <!-- 1. Кнопка симуляции доната для записи экрана в TikTok / Shorts -->
+            <div class="p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-2">
+                <div class="text-xs font-semibold text-[#111827]">Запись видео для Shorts / TikTok</div>
+                <p class="text-[11.5px] text-[#6B7280] leading-snug">
+                    Закроет это окно и ровно через 3 секунды плавно обновит короля на экране с лёгким конфетти.
+                </p>
+                <button id="simulateDonationBtn" type="button"
+                    class="w-full py-2.5 px-3 rounded-xl bg-white border border-[#D1D5DB] hover:bg-[#F3F4F6] text-[#111827] font-semibold text-xs transition cursor-pointer">
+                    Симуляция нового доната через 3 сек
+                </button>
+            </div>
+
+            <!-- 2. Быстрое обновление короля по умолчанию для GitHub Pages с телефона -->
+            <div class="p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-3">
+                <div class="text-xs font-semibold text-[#111827]">Посадить нового реального донатера на трон</div>
+
+                <div class="grid grid-cols-4 gap-2">
+                    <div>
+                        <label class="block text-[11px] font-medium text-[#6B7280] mb-1">Эмодзи</label>
+                        <input id="admEmoji" type="text" maxlength="4"
+                            class="w-full rounded-xl bg-white border border-[#E5E7EB] px-2.5 py-2 text-center text-base">
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-[11px] font-medium text-[#6B7280] mb-1">Ник короля</label>
+                        <input id="admName" type="text" maxlength="20"
+                            class="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-xs font-medium text-[#111827]">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-[#6B7280] mb-1">Донат $</label>
+                        <input id="admAmount" type="number" min="1" step="1"
+                            class="w-full rounded-xl bg-white border border-[#E5E7EB] px-2.5 py-2 text-xs font-semibold text-[#111827] mono-timer">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-medium text-[#6B7280] mb-1">Сообщение короля</label>
+                    <input id="admMessage" type="text" maxlength="75"
+                        class="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-xs text-[#111827]">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-medium text-[#6B7280] mb-1">Всего собрано в копилке ($)</label>
+                    <input id="admGoalRaised" type="number" min="0" step="1"
+                        class="w-full rounded-xl bg-white border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#111827] mono-timer">
+                </div>
+
+                <button id="copyUpdatedHtmlBtn" type="button"
+                    class="w-full py-3 px-4 rounded-xl bg-[#111827] hover:bg-black text-white font-semibold text-xs transition cursor-pointer">
+                    Скопировать обновлённый код index.html
+                </button>
+                <p class="text-[11px] text-[#6B7280] leading-snug">
+                    Нажми кнопку выше и просто вставь скопированный код в файл <code class="font-mono">index.html</code> на GitHub — новый король появится у всех посетителей.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script id="appScript">
+        /* =====================================================================
+           НАСТРОЙКИ ПО УМОЛЧАНИЮ (АВТОМАТИЧЕСКИ ОБНОВЛЯЮТСЯ ЧЕРЕЗ ПУЛЬТ АВТОРА)
+           ===================================================================== */
+        /*__CONFIG_START__*/
+        const SITE_CONFIG = {
+            donationUrl: "https://www.donationalerts.com/r/onedollarthrone",
+            goalRaised: 18,
+            goalTarget: 3500,
+            currentKing: {
+                emoji: "😎",
+                name: "Артём",
+                message: "Передаю привет маме и всем, кто пьёт чай с печеньками",
+                amount: 2,
+                crownedAtOffsetSec: 5052,
+                crownedAtTimestamp: null
+            },
+            pastKings: [
+                {
+                    emoji: "💎",
+                    name: "Даня",
+                    message: "Удачи накопить на учёбу! Забрал золотую рамку",
+                    amount: 5,
+                    heldText: "2 ч 15 мин"
+                },
+                {
+                    emoji: "🐱",
+                    name: "Алина",
+                    message: "Кто прочитал — тому сегодня повезёт",
+                    amount: 1,
+                    heldText: "42 мин"
+                },
+                {
+                    emoji: "🍕",
+                    name: "Илья",
+                    message: "Зашёл проверить, реально ли работает за доллар",
+                    amount: 1,
+                    heldText: "19 мин"
+                }
+            ]
+        };
+        /*__CONFIG_END__*/
+
+        // Сохраняем исходный шаблон документа до любых изменений DOM, чтобы генератор отдавал чистый файл
+        const RAW_HTML_TEMPLATE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+
+        const EMOJI_OPTIONS = ["👑", "😎", "🐱", "🔥", "🦊", "🚀", "💎", "🍕"];
+
+        // Рабочее состояние страницы
+        const state = {
+            king: {
+                ...SITE_CONFIG.currentKing,
+                startTimeMs: SITE_CONFIG.currentKing.crownedAtTimestamp
+                    ? SITE_CONFIG.currentKing.crownedAtTimestamp
+                    : Date.now() - (SITE_CONFIG.currentKing.crownedAtOffsetSec || 5052) * 1000
+            },
+            pastKings: SITE_CONFIG.pastKings.map((item) => ({ ...item })),
+            goalRaised: SITE_CONFIG.goalRaised,
+            goalTarget: SITE_CONFIG.goalTarget,
+            selectedEmoji: "👑",
+            selectedAmountMode: "2", // "1" | "2" | "5" | "custom"
+            customAmount: 10,
+            lastCopiedPayload: ""
+        };
+
+        /* =====================================================================
+           ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ (ТАЙМЕР, КОПИРОВАНИЕ, МОДЕРАЦИЯ)
+           ===================================================================== */
+        function formatRussianTimer(totalSec) {
+            const sec = Math.max(0, Math.floor(totalSec));
+            const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+            const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+            const s = String(sec % 60).padStart(2, "0");
+            return `${h}ч ${m}м ${s}с`;
+        }
+
+        function formatShortHeldDuration(totalSec) {
+            const mins = Math.max(1, Math.floor(totalSec / 60));
+            if (mins < 60) return `${mins} мин`;
+            const h = Math.floor(mins / 60);
+            const m = mins % 60;
+            return m > 0 ? `${h} ч ${m} мин` : `${h} ч`;
+        }
+
+        function getReignSeconds() {
+            return Math.max(0, Math.floor((Date.now() - state.king.startTimeMs) / 1000));
+        }
+
+        function formatNumberSpaced(num) {
+            return Number(num || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+        }
+
+        function copyToClipboard(text) {
+            try {
+                const ta = document.createElement("textarea");
+                ta.value = text;
+                ta.setAttribute("readonly", "");
+                ta.style.position = "fixed";
+                ta.style.top = "-9999px";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                ta.setSelectionRange(0, text.length);
+                document.execCommand("copy");
+                document.body.removeChild(ta);
+            } catch (e) {}
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).catch(() => {});
+            }
+        }
+
+        function showToast(text, duration = 2800) {
+            const el = document.getElementById("toastNotice");
+            el.textContent = text;
+            el.classList.remove("hidden");
+            clearTimeout(el._timer);
+            el._timer = setTimeout(() => {
+                el.classList.add("hidden");
+            }, duration);
+        }
+
+        function getSelectedUsdAmount() {
+            if (state.selectedAmountMode === "custom") {
+                const val = parseFloat(document.getElementById("customAmountInput").value);
+                if (isNaN(val)) return 0;
+                return Math.round(val * 100) / 100;
+            }
+            return Number(state.selectedAmountMode) || 1;
+        }
+
+        // Аккуратный фильтр ссылок и грубой брани
+        function validateSubmission(name, message, amount) {
+            const cleanName = (name || "").trim();
+            const cleanMsg = (message || "").trim();
+
+            if (!cleanName || !cleanMsg) {
+                return { ok: false, reason: "Заполни своё имя и текст сообщения для главной страницы." };
+            }
+            if (!amount || isNaN(amount) || amount < 1) {
+                return { ok: false, reason: "Минимальная сумма захвата трона — $1." };
+            }
+
+            const combined = `${cleanName} ${cleanMsg}`.toLowerCase();
+
+            const linkRegex = /(https?:\/\/|www\.|t\.me|telegram|tiktok\.com|instagram\.com|vk\.com|@|\.[a-z]{2,4}\b|\b(?:com|ru|net|org|io|gg|me|xyz|casino|1xbet|porn|xxx)\b)/i;
+            if (linkRegex.test(combined)) {
+                return { ok: false, reason: "Ссылки и @теги нельзя размещать на главной. Напиши простое текстовое послание." };
+            }
+
+            const badRoots = [
+                "хуй", "хуе", "хуя", "пизд", "ебат", "ебан", "ебл", "бляд", "сука", "нахуй",
+                "мудак", "гандон", "шлюх", "пидор", "пидар", "педик", "залуп",
+                "fuck", "shit", "bitch", "cunt", "nigger", "faggot", "whore"
+            ];
+            for (const word of badRoots) {
+                if (combined.includes(word)) {
+                    return { ok: false, reason: "Пожалуйста, без мата и оскорблений — страница публичная." };
+                }
+            }
+
+            return { ok: true };
+        }
+
+        /* =====================================================================
+           ЛЁГКОЕ МИНИМАЛИСТИЧНОЕ КОНФЕТТИ (БЕЗ ЗВУКА)
+           ===================================================================== */
+        const confettiCanvas = document.getElementById("confettiCanvas");
+        const confettiCtx = confettiCanvas.getContext("2d");
+        let confettiPieces = [];
+        let confettiFrame = null;
+
+        function resizeCanvas() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener("resize", resizeCanvas);
+        resizeCanvas();
+
+        function launchSubtleConfetti() {
+            const palette = ["#111827", "#F59E0B", "#10B981", "#6B7280", "#FBBF24"];
+            for (let i = 0; i < 65; i++) {
+                confettiPieces.push({
+                    x: window.innerWidth * 0.5 + (Math.random() - 0.5) * 80,
+                    y: window.innerHeight * 0.3,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: -Math.random() * 10 - 3,
+                    w: Math.random() * 6 + 4,
+                    h: Math.random() * 4 + 3,
+                    color: palette[Math.floor(Math.random() * palette.length)],
+                    rot: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 10,
+                    alpha: 1
+                });
+            }
+            if (!confettiFrame) animateConfetti();
+        }
+
+        function animateConfetti() {
+            confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            confettiPieces.forEach((p) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.28;
+                p.vx *= 0.99;
+                p.rot += p.vRot;
+                p.alpha -= 0.012;
+
+                confettiCtx.save();
+                confettiCtx.globalAlpha = Math.max(0, p.alpha);
+                confettiCtx.translate(p.x, p.y);
+                confettiCtx.rotate((p.rot * Math.PI) / 180);
+                confettiCtx.fillStyle = p.color;
+                confettiCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                confettiCtx.restore();
+            });
+
+            confettiPieces = confettiPieces.filter((p) => p.alpha > 0);
+            if (confettiPieces.length > 0) {
+                confettiFrame = requestAnimationFrame(animateConfetti);
+            } else {
+                confettiFrame = null;
+                confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            }
+        }
+
+        /* =====================================================================
+           БЕЗОПАСНАЯ ОТРИСОВКА ИНТЕРФЕЙСА (ТОЛЬКО textContent)
+           ===================================================================== */
+        function renderMainPage() {
+            const king = state.king;
+            const isVip = Number(king.amount) >= 5;
+
+            const card = document.getElementById("throneCard");
+            card.classList.toggle("vip-card-border", isVip);
+
+            const badge = document.getElementById("kingAmountBadge");
+            if (isVip) {
+                badge.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]";
+                badge.textContent = `VIP • $${king.amount}`;
+            } else {
+                badge.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F3F4F6] text-[#111827]";
+                badge.textContent = `$${king.amount}`;
+            }
+
+            const avatar = document.getElementById("kingAvatar");
+            avatar.className = isVip
+                ? "w-14 h-14 rounded-full bg-[#FEF3C7]/60 border border-[#FCD34D] flex items-center justify-center text-3xl shrink-0 select-none"
+                : "w-14 h-14 rounded-full bg-[#F3F4F6] border border-[#E5E7EB] flex items-center justify-center text-3xl shrink-0 select-none";
+            avatar.textContent = king.emoji;
+
+            document.getElementById("kingName").textContent = king.name;
+            document.getElementById("kingMessage").textContent = `«${king.message}»`;
+
+            // Прогресс-бар копилки автора
+            document.getElementById("goalStatsText").textContent =
+                `$${formatNumberSpaced(state.goalRaised)} из $${formatNumberSpaced(state.goalTarget)}`;
+            const pct = state.goalTarget > 0 ? (state.goalRaised / state.goalTarget) * 100 : 0;
+            document.getElementById("goalProgressBar").style.width = `${Math.min(100, Math.max(1.5, pct))}%`;
+
+            renderHistoryList();
+            updateLiveTimer();
+        }
+
+        function renderHistoryList() {
+            const list = document.getElementById("historyList");
+            document.getElementById("historyCount").textContent = String(state.pastKings.length);
+
+            while (list.firstChild) {
+                list.removeChild(list.firstChild);
+            }
+
+            state.pastKings.slice(0, 4).forEach((item) => {
+                const row = document.createElement("div");
+                row.className = "py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3";
+
+                const left = document.createElement("div");
+                left.className = "flex items-start gap-2.5 min-w-0";
+
+                const emojiBox = document.createElement("div");
+                emojiBox.className = "w-8 h-8 rounded-full bg-[#F3F4F6] flex items-center justify-center text-base shrink-0 select-none mt-0.5";
+                emojiBox.textContent = item.emoji;
+
+                const textWrap = document.createElement("div");
+                textWrap.className = "min-w-0";
+
+                const titleRow = document.createElement("div");
+                titleRow.className = "flex items-center gap-1.5";
+
+                const nameEl = document.createElement("span");
+                nameEl.className = "text-xs font-semibold text-[#111827] truncate";
+                nameEl.textContent = item.name;
+
+                const amtEl = document.createElement("span");
+                amtEl.className = Number(item.amount) >= 5
+                    ? "text-[10.5px] font-semibold px-1.5 py-0.2 rounded bg-[#FEF3C7] text-[#92400E]"
+                    : "text-[10.5px] font-medium text-[#6B7280]";
+                amtEl.textContent = `$${item.amount}`;
+
+                titleRow.appendChild(nameEl);
+                titleRow.appendChild(amtEl);
+
+                const msgEl = document.createElement("p");
+                msgEl.className = "text-xs text-[#6B7280] leading-snug break-words mt-0.5";
+                msgEl.textContent = item.message;
+
+                textWrap.appendChild(titleRow);
+                textWrap.appendChild(msgEl);
+
+                left.appendChild(emojiBox);
+                left.appendChild(textWrap);
+
+                const right = document.createElement("div");
+                right.className = "text-[11px] font-medium text-[#6B7280] shrink-0 pt-0.5";
+                right.textContent = item.heldText;
+
+                row.appendChild(left);
+                row.appendChild(right);
+                list.appendChild(row);
+            });
+        }
+
+        function renderEmojiButtons() {
+            const grid = document.getElementById("emojiGrid");
+            while (grid.firstChild) {
+                grid.removeChild(grid.firstChild);
+            }
+
+            EMOJI_OPTIONS.forEach((em) => {
+                const active = em === state.selectedEmoji;
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = active
+                    ? "h-10 rounded-xl bg-[#111827] text-white flex items-center justify-center text-lg transition cursor-pointer select-none"
+                    : "h-10 rounded-xl bg-[#F3F4F6] hover:bg-[#E5E7EB] flex items-center justify-center text-lg transition cursor-pointer select-none";
+                btn.textContent = em;
+                btn.addEventListener("click", () => {
+                    state.selectedEmoji = em;
+                    renderEmojiButtons();
+                });
+                grid.appendChild(btn);
+            });
+        }
+
+        function renderAmountButtons() {
+            const customWrap = document.getElementById("customAmountWrap");
+            customWrap.classList.toggle("hidden", state.selectedAmountMode !== "custom");
+
+            document.querySelectorAll(".amount-btn").forEach((btn) => {
+                const mode = btn.getAttribute("data-amount");
+                const isSelected = mode === state.selectedAmountMode;
+                btn.className = isSelected
+                    ? "amount-btn py-2.5 rounded-xl border border-[#111827] bg-[#111827] text-white text-sm font-semibold transition cursor-pointer"
+                    : "amount-btn py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] hover:bg-[#F3F4F6] text-[#111827] text-sm font-semibold transition cursor-pointer";
+            });
+
+            const usd = Math.max(1, getSelectedUsdAmount() || 1);
+            document.getElementById("submitClaimBtn").textContent =
+                `Скопировать текст и перейти к оплате ($${usd})`;
+        }
+
+        function updateLiveTimer() {
+            document.getElementById("reignTimer").textContent = formatRussianTimer(getReignSeconds());
+        }
+
+        /* =====================================================================
+           ИНИЦИАЛИЗАЦИЯ И СОБЫТИЯ
+           ===================================================================== */
+        window.onload = function () {
+            renderEmojiButtons();
+            renderAmountButtons();
+            renderMainPage();
+            setInterval(updateLiveTimer, 1000);
+
+            const claimModal = document.getElementById("claimModal");
+            const claimForm = document.getElementById("claimForm");
+            const copySuccessView = document.getElementById("copySuccessView");
+            const formErrorText = document.getElementById("formErrorText");
+
+            function openClaimModal() {
+                formErrorText.classList.add("hidden");
+                copySuccessView.classList.add("hidden");
+                claimForm.classList.remove("hidden");
+                renderAmountButtons();
+                claimModal.classList.remove("hidden");
+                claimModal.classList.add("flex");
+            }
+
+            function closeClaimModal() {
+                claimModal.classList.add("hidden");
+                claimModal.classList.remove("flex");
+            }
+
+            document.getElementById("openClaimBtn").addEventListener("click", openClaimModal);
+            document.getElementById("closeClaimBtn").addEventListener("click", closeClaimModal);
+            claimModal.addEventListener("click", (e) => {
+                if (e.target === claimModal) closeClaimModal();
+            });
+
+            // Счётчики символов
+            const nickInput = document.getElementById("nickInput");
+            const msgInput = document.getElementById("msgInput");
+
+            nickInput.addEventListener("input", () => {
+                document.getElementById("nickCounter").textContent = `${nickInput.value.length}/20`;
+                formErrorText.classList.add("hidden");
+            });
+
+            msgInput.addEventListener("input", () => {
+                document.getElementById("msgCounter").textContent = `${msgInput.value.length}/75`;
+                formErrorText.classList.add("hidden");
+            });
+
+            // Выбор суммы ($1, $2, $5, Своя)
+            document.querySelectorAll(".amount-btn").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    state.selectedAmountMode = btn.getAttribute("data-amount");
+                    renderAmountButtons();
+                    if (state.selectedAmountMode === "custom") {
+                        document.getElementById("customAmountInput").focus();
+                    }
+                });
+            });
+
+            document.getElementById("customAmountInput").addEventListener("input", () => {
+                renderAmountButtons();
+            });
+
+            // Подтверждение формы -> копирование и переход к оплате
+            let autoRedirectTimer = null;
+            claimForm.addEventListener("submit", (e) => {
+                e.preventDefault();
+                const usd = getSelectedUsdAmount();
+                const check = validateSubmission(nickInput.value, msgInput.value, usd);
+
+                if (!check.ok) {
+                    formErrorText.textContent = check.reason;
+                    formErrorText.classList.remove("hidden");
+                    return;
+                }
+
+                const cleanName = nickInput.value.trim();
+                const cleanMsg = msgInput.value.trim();
+                const payload = `[${state.selectedEmoji}] ${cleanName}: ${cleanMsg}`;
+                state.lastCopiedPayload = payload;
+
+                copyToClipboard(payload);
+
+                document.getElementById("copiedPreviewText").textContent = payload;
+                const payLink = document.getElementById("payRedirectLink");
+                payLink.href = SITE_CONFIG.donationUrl;
+                payLink.textContent = `Перейти к оплате ($${usd}) →`;
+
+                claimForm.classList.add("hidden");
+                copySuccessView.classList.remove("hidden");
+
+                clearTimeout(autoRedirectTimer);
+                autoRedirectTimer = setTimeout(() => {
+                    window.open(SITE_CONFIG.donationUrl, "_blank", "noopener,noreferrer");
+                }, 1500);
+            });
+
+            document.getElementById("copyAgainBtn").addEventListener("click", () => {
+                copyToClipboard(state.lastCopiedPayload);
+                showToast("Текст скопирован в буфер обмена");
+            });
+
+            document.getElementById("backToFormBtn").addEventListener("click", () => {
+                clearTimeout(autoRedirectTimer);
+                copySuccessView.classList.add("hidden");
+                claimForm.classList.remove("hidden");
+            });
+
+            /* =================================================================
+               СКРЫТЫЙ ПУЛЬТ АВТОРА (?admin=1 ИЛИ 5 НАЖАТИЙ НА 👑 В ПОДВАЛЕ)
+               ================================================================= */
+            const adminModal = document.getElementById("adminModal");
+
+            function fillAdminInputs() {
+                document.getElementById("admEmoji").value = state.king.emoji;
+                document.getElementById("admName").value = state.king.name;
+                document.getElementById("admAmount").value = state.king.amount;
+                document.getElementById("admMessage").value = state.king.message;
+                document.getElementById("admGoalRaised").value = state.goalRaised;
+            }
+
+            function openAdminModal() {
+                fillAdminInputs();
+                adminModal.classList.remove("hidden");
+                adminModal.classList.add("flex");
+            }
+
+            function closeAdminModal() {
+                adminModal.classList.add("hidden");
+                adminModal.classList.remove("flex");
+            }
+
+            if (new URLSearchParams(window.location.search).get("admin") === "1") {
+                openAdminModal();
+            }
+
+            let tapTimestamps = [];
+            document.getElementById("secretCrownTrigger").addEventListener("click", () => {
+                const now = Date.now();
+                tapTimestamps = tapTimestamps.filter((t) => now - t < 2000);
+                tapTimestamps.push(now);
+                if (tapTimestamps.length >= 5) {
+                    tapTimestamps = [];
+                    openAdminModal();
+                }
+            });
+
+            document.getElementById("closeAdminBtn").addEventListener("click", closeAdminModal);
+            adminModal.addEventListener("click", (e) => {
+                if (e.target === adminModal) closeAdminModal();
+            });
+
+            // 1. Симуляция нового доната через 3 секунды (без звука, для записи экрана)
+            let simRunning = false;
+            document.getElementById("simulateDonationBtn").addEventListener("click", () => {
+                if (simRunning) return;
+                simRunning = true;
+
+                closeAdminModal();
+                window.scrollTo({ top: 0, behavior: "smooth" });
+
+                setTimeout(() => {
+                    const oldKing = state.king;
+                    state.pastKings.unshift({
+                        emoji: oldKing.emoji,
+                        name: oldKing.name,
+                        message: oldKing.message,
+                        amount: oldKing.amount,
+                        heldText: formatShortHeldDuration(getReignSeconds())
+                    });
+
+                    state.king = {
+                        emoji: "👑",
+                        name: "Максим",
+                        message: "Скинул короля за $5! Удачи автору закрыть учёбу",
+                        amount: 5,
+                        startTimeMs: Date.now()
+                    };
+                    state.goalRaised += 5;
+
+                    renderMainPage();
+
+                    const card = document.getElementById("throneCard");
+                    card.classList.remove("king-updated");
+                    void card.offsetWidth;
+                    card.classList.add("king-updated");
+
+                    launchSubtleConfetti();
+                    showToast("Новый король занял трон ($5)");
+                    simRunning = false;
+                }, 3000);
+            });
+
+            // 2. Генерация и копирование обновлённого чистого index.html с телефона
+            document.getElementById("copyUpdatedHtmlBtn").addEventListener("click", () => {
+                const newEmoji = (document.getElementById("admEmoji").value || "👑").trim();
+                const newName = (document.getElementById("admName").value || "Аноним").trim();
+                const newAmount = Math.max(1, Number(document.getElementById("admAmount").value) || 1);
+                const newMsg = (document.getElementById("admMessage").value || "Всем хорошего дня!").trim();
+                const newGoalRaised = Math.max(0, Number(document.getElementById("admGoalRaised").value) || 0);
+
+                // Если король изменился, переносим прежнего в список недавно свергнутых
+                const updatedHistory = state.pastKings.slice(0, 4);
+                if (newName !== state.king.name || newMsg !== state.king.message) {
+                    updatedHistory.unshift({
+                        emoji: state.king.emoji,
+                        name: state.king.name,
+                        message: state.king.message,
+                        amount: state.king.amount,
+                        heldText: formatShortHeldDuration(getReignSeconds())
+                    });
+                }
+
+                const newConfigObj = {
+                    donationUrl: "https://www.donationalerts.com/r/onedollarthrone",
+                    goalRaised: newGoalRaised,
+                    goalTarget: state.goalTarget,
+                    currentKing: {
+                        emoji: newEmoji,
+                        name: newName,
+                        message: newMsg,
+                        amount: newAmount,
+                        crownedAtOffsetSec: 0,
+                        crownedAtTimestamp: Date.now()
+                    },
+                    pastKings: updatedHistory.slice(0, 4)
+                };
+
+                // Обновляем локальный экран сразу, чтобы автор видел результат
+                state.king = {
+                    emoji: newEmoji,
+                    name: newName,
+                    message: newMsg,
+                    amount: newAmount,
+                    startTimeMs: Date.now()
+                };
+                state.pastKings = updatedHistory.slice(0, 4);
+                state.goalRaised = newGoalRaised;
+                renderMainPage();
+
+                const replacementBlock =
+                    "/*__CONFIG_START__*/\n        const SITE_CONFIG = " +
+                    JSON.stringify(newConfigObj, null, 12) +
+                    ";\n        /*__CONFIG_END__*/";
+
+                const updatedHtml = RAW_HTML_TEMPLATE.replace(
+                    /\/\*__CONFIG_START__\*\/[\s\S]*?\/\*__CONFIG_END__\*\//,
+                    replacementBlock
+                );
+
+                copyToClipboard(updatedHtml);
+                closeAdminModal();
+                showToast("Чистый код index.html скопирован! Вставь его на GitHub");
+            });
+        };
+    </script>
+</body>
+</html>
